@@ -234,7 +234,7 @@
                 <div class="col-lg-6 mb-5 mb-lg-0">
                     <h1 class="hero-title">
                         Penerimaan Santri Baru<br>
-                        <span>Tahun 2026/2027</span>
+                        <span id="label-tahun-ajaran">Tahun 2027/2028</span>
                     </h1>
                     <p class="hero-subtitle">
                         Menyelenggarakan pendidikan formal terpadu yang memadukan kedalaman spiritual pesantren salafiah dengan pendidikan umum tingkat MI, MTs, MA, dan SMK serta program khusus Takhosush.
@@ -322,6 +322,17 @@
     <script>
         // Set tahun footer otomatis
         document.getElementById('year').textContent = new Date().getFullYear();
+
+        // Sinkronisasi label Tahun Ajaran aktif dari database
+        fetch('api_tahun_aktif.php')
+            .then(function(res) { return res.ok ? res.json() : null; })
+            .then(function(data) {
+                if (data && data.nama_tahun) {
+                    var el = document.getElementById('label-tahun-ajaran');
+                    if (el) el.textContent = 'Tahun ' + data.nama_tahun;
+                }
+            })
+            .catch(function() {});
     </script>
 </body>
 </html>

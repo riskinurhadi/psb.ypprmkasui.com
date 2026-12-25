@@ -13,23 +13,28 @@ if ($role != 'Developer' && $role != 'Super Admin') {
 }
 
 require_once '../config.php';
+require_once '../periode_helper.php';
 $conn->set_charset("utf8mb4");
 
-// --- LOGIKA FILTER BERDASARKAN SEKOLAH ---
-$filter_sekolah = "";
+$ta = get_selected_tahun_ajaran($conn);
+$ta_p = $ta['sql_cond_p'];
+
+// --- LOGIKA FILTER BERDASARKAN SEKOLAH & TAHUN AJARAN ---
+$where_parts = [$ta_p];
 $judul_tambahan = "Semua Jenjang"; // Default
 if (isset($_GET['filter']) && !empty($_GET['filter'])) {
     // Hindari SQL Injection
     $jenjang = mysqli_real_escape_string($conn, $_GET['filter']);
     // Pastikan filter valid sesuai pilihan yang ada
     if (in_array($jenjang, ['RA', 'MI', 'MTs', 'MA', 'SMK'])) {
-        $filter_sekolah = " WHERE p.pilihan_sekolah = '$jenjang'";
+        $where_parts[] = "p.pilihan_sekolah = '$jenjang'";
         $judul_tambahan = "Jenjang $jenjang";
     }
 }
+$filter_sekolah = " WHERE " . implode(" AND ", $where_parts);
 
-// 3. Nama file Excel yang akan diunduh (disesuaikan dengan filter)
-$nama_file = "Rekap_Data_Pendaftar_PSB_" . str_replace(" ", "_", $judul_tambahan) . "_" . date('Y-m-d_H-i-s') . ".xls";
+// 3. Nama file Excel yang akan diunduh (disesuaikan dengan filter & tahun ajaran)
+$nama_file = "Rekap_Data_Pendaftar_PSB_" . $ta['file_slug'] . "_" . str_replace(" ", "_", $judul_tambahan) . "_" . date('Y-m-d_H-i-s') . ".xls";
 
 // 4. Header untuk memaksa browser mendownload file sebagai Excel
 header("Content-type: application/vnd-ms-excel");
@@ -74,7 +79,7 @@ $result = $conn->query($query);
 <body>
 
     <center>
-        <h2>REKAPITULASI DATA PENDAFTARAN SANTRI BARU (<?= strtoupper($judul_tambahan) ?>)</h2>
+        <h2>REKAPITULASI DATA PENDAFTARAN SANTRI BARU - TA <?= strtoupper(htmlspecialchars($ta['nama_tahun'])) ?> (<?= strtoupper($judul_tambahan) ?>)</h2>
         <h3>PONDOK PESANTREN RAUDLATUL MUTA'ALLIMIN</h3>
         <p>Diunduh pada: <?= date('d-m-Y H:i:s') ?> WIB</p>
     </center>

@@ -20,9 +20,13 @@ if (!isset($_SESSION['admin_logged_in']) || $_SESSION['admin_logged_in'] !== tru
 session_write_close(); 
 
 require_once '../config.php';
+require_once '../periode_helper.php';
 require('fpdf/fpdf.php'); 
 
 $conn->set_charset("utf8mb4");
+
+$ta = get_selected_tahun_ajaran($conn);
+$ta_p = $ta['sql_cond_p'];
 
 // Mengambil copy data session
 $role = $_SESSION['role'];
@@ -46,6 +50,7 @@ $q_utama = $conn->query("
     FROM pendaftaran p 
     JOIN data_diri d ON p.id = d.pendaftaran_id 
     JOIN data_pembayaran b ON p.id = b.pendaftaran_id
+    WHERE $ta_p
 ");
 
 if ($q_utama->num_rows == 0) {
@@ -56,7 +61,7 @@ if ($q_utama->num_rows == 0) {
 // PERSIAPAN PEMBUATAN FILE ZIP
 // ==========================================
 $zip = new ZipArchive();
-$zip_filename = "Export_Kuitansi_PSB_" . date('Ymd_His') . ".zip";
+$zip_filename = "Export_Kuitansi_PSB_" . $ta['file_slug'] . "_" . date('Ymd_His') . ".zip";
 // Buat path sementara yang aman di OS aaPanel/Linux
 $zip_path = tempnam(sys_get_temp_dir(), 'KUITANSI_ZIP_') . '.zip';
 

@@ -8,7 +8,11 @@ if (!isset($_SESSION['admin_logged_in']) || $_SESSION['admin_logged_in'] !== tru
 }
 
 require_once '../config.php';
+require_once '../periode_helper.php';
 $conn->set_charset("utf8mb4");
+
+$ta = get_selected_tahun_ajaran($conn);
+$ta_p = $ta['sql_cond_p'];
 
 $nama_lengkap_admin = $_SESSION['nama_lengkap'];
 $role = $_SESSION['role'];
@@ -222,11 +226,11 @@ if ($kategori == 'Lama') {
     $result = $conn->query($query);
     $kategori_error = false; 
 } else {
-    $where_clause = "WHERE (p.kategori_santri = 'Baru' OR p.kategori_santri IS NULL)";
+    $where_clause = "WHERE $ta_p";
     if (!empty($filter_jenjang)) {
         $where_clause .= " AND p.pilihan_sekolah = '$filter_jenjang'";
     }
-    $query = "SELECT p.id, p.no_pendaftaran, p.pilihan_sekolah AS jenjang_sekolah, '-' AS kelas, d.nama_lengkap, d.nisn, d.tempat_lahir, d.tanggal_lahir, k.ayah_nama, k.ibu_nama, a.kecamatan, 'Baru' AS kategori_santri FROM pendaftaran p JOIN data_diri d ON p.id = d.pendaftaran_id LEFT JOIN data_keluarga k ON p.id = k.pendaftaran_id LEFT JOIN data_alamat a ON p.id = a.pendaftaran_id $where_clause ORDER BY p.created_at DESC";
+    $query = "SELECT p.id, p.no_pendaftaran, p.pilihan_sekolah AS jenjang_sekolah, '-' AS kelas, d.nama_lengkap, d.nisn, d.tempat_lahir, d.tanggal_lahir, k.ayah_nama, k.ibu_nama, a.kecamatan, p.kategori_santri, ta.nama_tahun FROM pendaftaran p JOIN data_diri d ON p.id = d.pendaftaran_id LEFT JOIN data_keluarga k ON p.id = k.pendaftaran_id LEFT JOIN data_alamat a ON p.id = a.pendaftaran_id LEFT JOIN tahun_ajaran ta ON p.tahun_ajaran_id = ta.id $where_clause ORDER BY p.created_at DESC";
     $result = $conn->query($query);
     $kategori_error = (!$result) ? true : false;
 }
@@ -309,7 +313,14 @@ if ($kategori == 'Lama') {
                     <i class="fas fa-bars"></i>
                 </button>
                 <div>
-                    <h5 class="fw-bold text-dark m-0">Kartu Tanda Santri (KTS)</h5>
+                    <h5 class="fw-bold text-dark m-0">
+                        Kartu Tanda Santri (KTS)
+                        <?php if ($kategori != 'Lama'): ?>
+                            <span class="badge ms-2 rounded-pill <?= $ta['is_archive'] ? 'bg-warning text-dark' : ($ta['mode'] === 'all' ? 'bg-primary text-white' : 'bg-success text-white') ?>" style="font-size: 0.72rem; vertical-align: middle;">
+                                TA <?= htmlspecialchars($ta['nama_tahun']) ?>
+                            </span>
+                        <?php endif; ?>
+                    </h5>
                     <p class="text-muted m-0" style="font-size: 0.8rem;">Kelola dan cetak KTS calon santri</p>
                 </div>
             </div>
@@ -414,7 +425,14 @@ if (empty($wali)) $wali = stripslashes(trim($row['ibu_nama'] ?? ''));
                                         <input class="form-check-input check-item" type="checkbox" name="id_hapus[]" value="<?= $row['id'] ?>">
                                     </td>
                                     <td><?= $no++ ?></td>
-                                    <td class="fw-bold text-dark"><?= htmlspecialchars($nama ?: '-') ?></td>
+                                    <td class="fw-bold text-dark">
+                                        <?= htmlspecialchars($nama ?: '-') ?>
+                                        <?php if ($kategori != 'Lama' && !empty($row['nama_tahun'])): ?>
+                                            <br><small class="badge <?= ($row['kategori_santri'] ?? 'Baru') === 'Lama' ? 'bg-secondary' : 'bg-success' ?> bg-opacity-10 <?= ($row['kategori_santri'] ?? 'Baru') === 'Lama' ? 'text-secondary' : 'text-success' ?> fw-semibold" style="font-size: 0.65rem;">
+                                                TA <?= htmlspecialchars($row['nama_tahun']) ?> &bull; <?= htmlspecialchars($row['kategori_santri'] ?? 'Baru') ?>
+                                            </small>
+                                        <?php endif; ?>
+                                    </td>
                                     <td><?= htmlspecialchars($nisn ?: '-') ?></td>
                                     <td class="fw-bold text-secondary">
                                         <?= htmlspecialchars($row['jenjang_sekolah'] ?: '-') ?> <br>

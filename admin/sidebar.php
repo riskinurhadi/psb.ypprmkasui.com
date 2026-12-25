@@ -14,7 +14,21 @@ $is_keuangan_active = ($current_page == 'keuangan.php') ? 'active' : '';
 $is_medis_active = ($current_page == 'rekam_medis.php') ? 'active' : '';
 $is_surat_active = in_array($current_page, ['surat_perjanjian.php', 'cetak_perjanjian.php']) ? 'active' : '';
 $is_user_active = ($current_page == 'manajemen_user.php') ? 'active' : '';
+$is_ta_active = ($current_page == 'tahun_ajaran.php') ? 'active' : '';
 $is_profil_active = ($current_page == 'profil.php') ? 'active' : '';
+
+// =========================================================================
+// CLUSTER TAHUN AJARAN (Multi-Periode)
+// =========================================================================
+$sb_list_ta = [];
+$sb_selected_ta = null;
+if (isset($conn)) {
+    if (!function_exists('get_selected_tahun_ajaran')) {
+        require_once __DIR__ . '/../periode_helper.php';
+    }
+    $sb_list_ta = get_all_tahun_ajaran($conn);
+    $sb_selected_ta = get_selected_tahun_ajaran($conn);
+}
 
 // =========================================================================
 // AUTO-PATCH DATABASE: Cek & Tambah kolom 'foto_profil' & 'last_active'
@@ -99,7 +113,7 @@ if (isset($conn)) {
     }
 
     .sidebar-brand {
-        padding: 0 30px 20px 30px;
+        padding: 0 30px 15px 30px;
         font-size: 1.3rem;
         font-weight: 800;
         color: #0f172a;
@@ -107,6 +121,54 @@ if (isset($conn)) {
         align-items: center;
         gap: 10px;
     }
+
+    /* Cluster Tahun Ajaran Switcher */
+    .sidebar-period-box {
+        margin: 0 18px 10px 18px;
+        padding: 10px 12px;
+        background-color: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+    }
+    .sidebar-period-label {
+        font-size: 0.68rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: #64748b;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 6px;
+    }
+    .sidebar-period-select {
+        width: 100%;
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: #1e293b;
+        background-color: #ffffff;
+        border: 1.5px solid #cbd5e1;
+        border-radius: 8px;
+        padding: 5px 8px;
+        cursor: pointer;
+    }
+    .sidebar-period-select:focus {
+        outline: none;
+        border-color: var(--primary-green);
+        box-shadow: 0 0 0 3px rgba(13, 161, 91, 0.15);
+    }
+    .period-pill {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 50px;
+        font-size: 0.62rem;
+        font-weight: 700;
+        text-transform: none;
+        letter-spacing: 0;
+    }
+    .period-pill-active { background: #dcfce7; color: #166534; }
+    .period-pill-archive { background: #fef3c7; color: #92400e; }
+    .period-pill-all { background: #dbeafe; color: #1e40af; }
 
     .sidebar-nav {
         display: flex;
@@ -257,6 +319,39 @@ if (isset($conn)) {
         Admin RM
     </div>
 
+    <?php if ($sb_selected_ta !== null && !empty($sb_list_ta)) :
+        $pill_class = 'period-pill-all';
+        $pill_text = 'Semua';
+        if ($sb_selected_ta['mode'] === 'single') {
+            if ($sb_selected_ta['is_active']) {
+                $pill_class = 'period-pill-active';
+                $pill_text = 'Aktif';
+            } else {
+                $pill_class = 'period-pill-archive';
+                $pill_text = 'Arsip';
+            }
+        }
+    ?>
+    <form method="POST" action="set_periode.php" class="sidebar-period-box">
+        <input type="hidden" name="redirect" value="<?= htmlspecialchars($current_page) ?>">
+        <div class="sidebar-period-label">
+            <span><i class="fas fa-layer-group me-1 text-success"></i>Cluster Data</span>
+            <span class="period-pill <?= $pill_class ?>"><?= $pill_text ?></span>
+        </div>
+        <select name="tahun_ajaran_id" class="sidebar-period-select" onchange="this.form.submit()" aria-label="Pilih Cluster Tahun Ajaran">
+            <?php foreach ($sb_list_ta as $sb_ta) :
+                $sel_attr = ($sb_selected_ta['mode'] === 'single' && intval($sb_selected_ta['id']) === intval($sb_ta['id'])) ? 'selected' : '';
+                $suffix = intval($sb_ta['is_active']) === 1 ? ' (Aktif)' : ' (Arsip)';
+            ?>
+                <option value="<?= intval($sb_ta['id']) ?>" <?= $sel_attr ?>>
+                    TA <?= htmlspecialchars($sb_ta['nama_tahun'] . $suffix) ?>
+                </option>
+            <?php endforeach; ?>
+            <option value="all" <?= ($sb_selected_ta['mode'] === 'all') ? 'selected' : '' ?>>Semua Tahun</option>
+        </select>
+    </form>
+    <?php endif; ?>
+
     <div class="sidebar-nav mt-2">
         <!-- Dashboard (Semua Role Bisa Lihat) -->
         <a href="index.php" class="nav-item <?= ($current_page == 'index.php') ? 'active' : '' ?>">
@@ -304,7 +399,10 @@ if (isset($conn)) {
 
         <!-- Pengaturan Sistem (Hanya Developer & Super Admin) -->
         <?php if ($role == 'Developer' || $role == 'Super Admin') : ?>
-            <a href="manajemen_user.php" class="nav-item <?= $is_user_active ?> mt-3">
+            <a href="tahun_ajaran.php" class="nav-item <?= $is_ta_active ?> mt-3">
+                <i class="fas fa-calendar-alt"></i> Tahun Ajaran
+            </a>
+            <a href="manajemen_user.php" class="nav-item <?= $is_user_active ?>">
                 <i class="fas fa-users-cog"></i> Pengaturan User
             </a>
         <?php endif; ?>
@@ -362,7 +460,7 @@ if (isset($conn)) {
 
         <div class="sidebar-version">
             Sistem Penerimaan Santri Baru (PSB)<br>
-            PPRM Kasui Versi 1.0.2
+            PPRM Kasui Versi 1.1.0
         </div>
     </div>
 </div>

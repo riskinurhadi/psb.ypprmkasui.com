@@ -7,7 +7,11 @@ if (!isset($_SESSION['admin_logged_in']) || $_SESSION['admin_logged_in'] !== tru
 }
 
 require_once '../config.php';
+require_once '../periode_helper.php';
 $conn->set_charset("utf8mb4");
+
+$ta = get_selected_tahun_ajaran($conn);
+$ta_p = $ta['sql_cond_p'];
 
 $nama_lengkap_admin = $_SESSION['nama_lengkap'];
 $role = $_SESSION['role'];
@@ -129,15 +133,16 @@ $query = "
     FROM pendaftaran p 
     JOIN data_diri d ON p.id = d.pendaftaran_id 
     LEFT JOIN data_pembayaran b ON p.id = b.pendaftaran_id
+    WHERE $ta_p
     ORDER BY p.created_at DESC
 ";
 $result = $conn->query($query);
 
 // --- QUERY STATISTIK ---
-$q_lunas = $conn->query("SELECT COUNT(*) as total FROM data_pembayaran WHERE status_pembayaran = 'Lunas'")->fetch_assoc()['total'] ?? 0;
-$q_belum_lunas = $conn->query("SELECT COUNT(*) as total FROM data_pembayaran WHERE status_pembayaran = 'Belum Lunas'")->fetch_assoc()['total'] ?? 0;
-$q_belum_bayar = $conn->query("SELECT COUNT(*) as total FROM pendaftaran p LEFT JOIN data_pembayaran b ON p.id=b.pendaftaran_id WHERE b.status_pembayaran = 'Belum Bayar' OR b.id IS NULL")->fetch_assoc()['total'] ?? 0;
-$q_total_uang = $conn->query("SELECT SUM(jumlah_dibayar) as total FROM data_pembayaran")->fetch_assoc()['total'] ?? 0;
+$q_lunas = $conn->query("SELECT COUNT(*) as total FROM data_pembayaran b JOIN pendaftaran p ON b.pendaftaran_id = p.id WHERE $ta_p AND b.status_pembayaran = 'Lunas'")->fetch_assoc()['total'] ?? 0;
+$q_belum_lunas = $conn->query("SELECT COUNT(*) as total FROM data_pembayaran b JOIN pendaftaran p ON b.pendaftaran_id = p.id WHERE $ta_p AND b.status_pembayaran = 'Belum Lunas'")->fetch_assoc()['total'] ?? 0;
+$q_belum_bayar = $conn->query("SELECT COUNT(*) as total FROM pendaftaran p LEFT JOIN data_pembayaran b ON p.id=b.pendaftaran_id WHERE $ta_p AND (b.status_pembayaran = 'Belum Bayar' OR b.id IS NULL)")->fetch_assoc()['total'] ?? 0;
+$q_total_uang = $conn->query("SELECT SUM(b.jumlah_dibayar) as total FROM data_pembayaran b JOIN pendaftaran p ON b.pendaftaran_id = p.id WHERE $ta_p")->fetch_assoc()['total'] ?? 0;
 ?>
 
 <!DOCTYPE html>
@@ -210,7 +215,12 @@ $q_total_uang = $conn->query("SELECT SUM(jumlah_dibayar) as total FROM data_pemb
         <div class="topbar-card">
             <div class="d-flex align-items-center">
                 <button class="btn btn-light d-md-none me-3 shadow-sm" id="sidebarToggle" style="border-radius: 10px;"><i class="fas fa-bars"></i></button>
-                <h5 class="fw-bold text-dark m-0">Keuangan & Pembayaran</h5>
+                <h5 class="fw-bold text-dark m-0">
+                    Keuangan & Pembayaran
+                    <span class="badge ms-2 rounded-pill <?= $ta['is_archive'] ? 'bg-warning text-dark' : ($ta['mode'] === 'all' ? 'bg-primary text-white' : 'bg-success text-white') ?>" style="font-size: 0.72rem; vertical-align: middle;">
+                        TA <?= htmlspecialchars($ta['nama_tahun']) ?>
+                    </span>
+                </h5>
             </div>
             
             <div class="d-none d-md-flex text-end align-items-center">
