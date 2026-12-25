@@ -1,5 +1,6 @@
 <?php
 require_once 'config.php';
+require_once 'periode_helper.php';
 // Memanggil library FPDF dari dalam folder admin
 require('admin/fpdf/fpdf.php');
 
@@ -13,9 +14,11 @@ $id_pendaftar = intval($_GET['id']);
 // Ambil Data Utama Calon Santri
 $query = "
     SELECT p.no_pendaftaran, p.status_masuk, p.pilihan_sekolah, p.program_takhosush, p.created_at,
-           d.nama_lengkap, d.nisn, d.nik, d.tempat_lahir, d.tanggal_lahir, d.jenis_kelamin
+           d.nama_lengkap, d.nisn, d.nik, d.tempat_lahir, d.tanggal_lahir, d.jenis_kelamin,
+           ta.nama_tahun
     FROM pendaftaran p
     LEFT JOIN data_diri d ON p.id = d.pendaftaran_id
+    LEFT JOIN tahun_ajaran ta ON p.tahun_ajaran_id = ta.id
     WHERE p.id = $id_pendaftar
 ";
 $result = $conn->query($query);
@@ -64,7 +67,8 @@ if (file_exists($header_path)) {
 $pdf->SetFont('Arial', 'B', 14);
 $pdf->Cell(0, 8, 'TANDA BUKTI PENDAFTARAN SANTRI BARU', 0, 1, 'C');
 $pdf->SetFont('Arial', '', 11);
-$pdf->Cell(0, 5, 'Tahun Ajaran 2026 / 2027', 0, 1, 'C');
+$label_tahun_ajaran = !empty($data['nama_tahun']) ? str_replace('/', ' / ', $data['nama_tahun']) : '2027 / 2028';
+$pdf->Cell(0, 5, 'Tahun Ajaran ' . $label_tahun_ajaran, 0, 1, 'C');
 $pdf->Ln(5);
 
 // --- A. IDENTITAS SANTRI ---

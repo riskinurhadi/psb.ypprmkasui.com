@@ -1,5 +1,6 @@
 <?php
 require_once 'config.php';
+require_once 'periode_helper.php';
 
 $search_performed = false;
 $data_found = false;
@@ -14,10 +15,12 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['keyword'])) {
 
     // Query untuk mencari data pendaftar berdasarkan No Daftar ATAU Nama Lengkap
     $query = "
-        SELECT p.*, d.nama_lengkap, d.nik, d.jenis_kelamin 
+        SELECT p.*, d.nama_lengkap, d.nik, d.jenis_kelamin, ta.nama_tahun
         FROM pendaftaran p 
         JOIN data_diri d ON p.id = d.pendaftaran_id 
+        LEFT JOIN tahun_ajaran ta ON p.tahun_ajaran_id = ta.id
         WHERE p.no_pendaftaran = '$keyword' OR d.nama_lengkap LIKE '%$keyword%'
+        ORDER BY p.tahun_ajaran_id DESC, p.id DESC
         LIMIT 1
     ";
     $result = $conn->query($query);
@@ -273,6 +276,19 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['keyword'])) {
                                 <div class="col-6 data-row">
                                     <div class="data-label">Tgl Mendaftar</div>
                                     <div class="data-value"><?= date('d M Y', strtotime($data['created_at'])) ?></div>
+                                </div>
+                                <div class="col-6 data-row">
+                                    <div class="data-label">Tahun Ajaran</div>
+                                    <div class="data-value"><?= htmlspecialchars($data['nama_tahun'] ?? '-') ?></div>
+                                </div>
+                                <div class="col-6 data-row">
+                                    <div class="data-label">Kategori Santri</div>
+                                    <div class="data-value">
+                                        <?php $kat = $data['kategori_santri'] ?? 'Baru'; ?>
+                                        <span class="badge <?= ($kat === 'Lama') ? 'bg-secondary' : 'bg-success' ?> rounded-pill px-3 py-1">
+                                            <?= ($kat === 'Lama') ? 'Santri Lama' : 'Santri Baru' ?>
+                                        </span>
+                                    </div>
                                 </div>
                                 <div class="col-12 data-row mb-0">
                                     <div class="data-label">Status Pembayaran</div>

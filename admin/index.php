@@ -8,7 +8,12 @@ if (!isset($_SESSION['admin_logged_in']) || $_SESSION['admin_logged_in'] !== tru
 }
 
 require_once '../config.php';
+require_once '../periode_helper.php';
 $conn->set_charset("utf8mb4");
+
+$ta = get_selected_tahun_ajaran($conn);
+$ta_p = $ta['sql_cond_p'];
+$ta_bare = $ta['sql_cond_bare'];
 
 $nama_lengkap = $_SESSION['nama_lengkap'];
 $role = $_SESSION['role'];
@@ -17,13 +22,13 @@ $username = $_SESSION['username'] ?? '';
 // ==========================================
 // MENGAMBIL DATA STATISTIK UNTUK DASHBOARD
 // ==========================================
-$q_total = $conn->query("SELECT COUNT(*) as t FROM pendaftaran")->fetch_assoc()['t'] ?? 0;
-$q_l = $conn->query("SELECT COUNT(*) as t FROM pendaftaran p JOIN data_diri d ON p.id = d.pendaftaran_id WHERE d.jenis_kelamin = 'Laki-laki'")->fetch_assoc()['t'] ?? 0;
-$q_p = $conn->query("SELECT COUNT(*) as t FROM pendaftaran p JOIN data_diri d ON p.id = d.pendaftaran_id WHERE d.jenis_kelamin = 'Perempuan'")->fetch_assoc()['t'] ?? 0;
-$q_menunggu = $conn->query("SELECT COUNT(*) as t FROM pendaftaran WHERE status_pendaftaran = 'Menunggu Verifikasi'")->fetch_assoc()['t'] ?? 0;
+$q_total = $conn->query("SELECT COUNT(*) as t FROM pendaftaran WHERE $ta_bare")->fetch_assoc()['t'] ?? 0;
+$q_l = $conn->query("SELECT COUNT(*) as t FROM pendaftaran p JOIN data_diri d ON p.id = d.pendaftaran_id WHERE $ta_p AND d.jenis_kelamin = 'Laki-laki'")->fetch_assoc()['t'] ?? 0;
+$q_p = $conn->query("SELECT COUNT(*) as t FROM pendaftaran p JOIN data_diri d ON p.id = d.pendaftaran_id WHERE $ta_p AND d.jenis_kelamin = 'Perempuan'")->fetch_assoc()['t'] ?? 0;
+$q_menunggu = $conn->query("SELECT COUNT(*) as t FROM pendaftaran WHERE $ta_bare AND status_pendaftaran = 'Menunggu Verifikasi'")->fetch_assoc()['t'] ?? 0;
 
 // Mengambil 5 pendaftar terbaru
-$recent_regs = $conn->query("SELECT p.no_pendaftaran, d.nama_lengkap, p.pilihan_sekolah, p.created_at, p.status_pendaftaran FROM pendaftaran p JOIN data_diri d ON p.id = d.pendaftaran_id ORDER BY p.created_at DESC LIMIT 5");
+$recent_regs = $conn->query("SELECT p.no_pendaftaran, d.nama_lengkap, p.pilihan_sekolah, p.created_at, p.status_pendaftaran FROM pendaftaran p JOIN data_diri d ON p.id = d.pendaftaran_id WHERE $ta_p ORDER BY p.created_at DESC LIMIT 5");
 
 // Mengecek jumlah notifikasi belum dibaca (Khusus Developer/Super Admin)
 $unread = 0;
@@ -270,6 +275,24 @@ if ($q_foto && $q_foto->num_rows > 0) {
 
         <!-- KARTU SELAMAT DATANG -->
         <div class="welcome-card">
+            <div class="mb-2 d-flex flex-wrap align-items-center gap-2">
+                <span class="badge rounded-pill px-3 py-1" style="background: rgba(255,255,255,0.2); color: #ffffff; font-weight: 600; font-size: 0.78rem;">
+                    <i class="fas fa-layer-group me-1"></i> Cluster: TA <?= htmlspecialchars($ta['nama_tahun']) ?>
+                </span>
+                <?php if ($ta['is_archive']): ?>
+                    <span class="badge rounded-pill bg-warning text-dark px-3 py-1" style="font-size: 0.75rem;">
+                        <i class="fas fa-archive me-1"></i> Mode Arsip (Santri Lama)
+                    </span>
+                <?php elseif ($ta['mode'] === 'all'): ?>
+                    <span class="badge rounded-pill bg-info text-dark px-3 py-1" style="font-size: 0.75rem;">
+                        <i class="fas fa-globe me-1"></i> Gabungan Semua Periode
+                    </span>
+                <?php else: ?>
+                    <span class="badge rounded-pill bg-light text-success px-3 py-1" style="font-size: 0.75rem;">
+                        <i class="fas fa-check-circle me-1"></i> Periode Aktif (Santri Baru)
+                    </span>
+                <?php endif; ?>
+            </div>
             <h3 class="fw-bold mb-2">Selamat datang, <?= htmlspecialchars($nama_lengkap) ?>! 👋</h3>
             <p class="mb-0" style="font-size: 0.95rem; opacity: 0.9; max-width: 600px;">
                 Ini adalah pusat kendali sistem penerimaan santri baru. Anda memiliki akses sebagai <strong><?= htmlspecialchars($role) ?></strong>. Silakan pantau pendaftar terbaru dan kelola data operasional dari sini.

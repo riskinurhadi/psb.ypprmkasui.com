@@ -7,7 +7,12 @@ if (!isset($_SESSION['admin_logged_in']) || $_SESSION['admin_logged_in'] !== tru
 }
 
 require_once '../config.php';
+require_once '../periode_helper.php';
 $conn->set_charset("utf8mb4");
+
+$ta = get_selected_tahun_ajaran($conn);
+$ta_p = $ta['sql_cond_p'];
+$ta_bare = $ta['sql_cond_bare'];
 
 $nama_lengkap_admin = $_SESSION['nama_lengkap'];
 $role = $_SESSION['role'];
@@ -97,6 +102,7 @@ $query = "
     FROM pendaftaran p 
     JOIN data_diri d ON p.id = d.pendaftaran_id 
     LEFT JOIN data_seragam s ON p.id = s.pendaftaran_id
+    WHERE $ta_p
     ORDER BY p.created_at DESC
 ";
 $result = $conn->query($query);
@@ -106,13 +112,13 @@ $q_sudah = 0;
 $q_belum = 0; 
 $q_total_siswa = 0;
 
-$res_sudah = $conn->query("SELECT COUNT(*) as total FROM data_seragam WHERE status_pengukuran = 'Sudah Diukur'");
+$res_sudah = $conn->query("SELECT COUNT(*) as total FROM data_seragam s JOIN pendaftaran p ON s.pendaftaran_id = p.id WHERE $ta_p AND s.status_pengukuran = 'Sudah Diukur'");
 if ($res_sudah) { $q_sudah = $res_sudah->fetch_assoc()['total']; }
 
-$res_belum = $conn->query("SELECT COUNT(*) as total FROM pendaftaran p LEFT JOIN data_seragam s ON p.id = s.pendaftaran_id WHERE s.status_pengukuran IS NULL OR s.status_pengukuran = 'Belum Diukur'");
+$res_belum = $conn->query("SELECT COUNT(*) as total FROM pendaftaran p LEFT JOIN data_seragam s ON p.id = s.pendaftaran_id WHERE $ta_p AND (s.status_pengukuran IS NULL OR s.status_pengukuran = 'Belum Diukur')");
 if ($res_belum) { $q_belum = $res_belum->fetch_assoc()['total']; }
 
-$res_total = $conn->query("SELECT COUNT(*) as total FROM pendaftaran");
+$res_total = $conn->query("SELECT COUNT(*) as total FROM pendaftaran WHERE $ta_bare");
 if ($res_total) { $q_total_siswa = $res_total->fetch_assoc()['total']; }
 ?>
 
@@ -204,7 +210,12 @@ if ($res_total) { $q_total_siswa = $res_total->fetch_assoc()['total']; }
                 <button class="btn btn-light d-md-none me-3 shadow-sm" id="sidebarToggle" style="border-radius: 10px;">
                     <i class="fas fa-bars"></i>
                 </button>
-                <h5 class="fw-bold text-dark m-0">Manajemen Seragam</h5>
+                <h5 class="fw-bold text-dark m-0">
+                    Manajemen Seragam
+                    <span class="badge ms-2 rounded-pill <?= $ta['is_archive'] ? 'bg-warning text-dark' : ($ta['mode'] === 'all' ? 'bg-primary text-white' : 'bg-success text-white') ?>" style="font-size: 0.72rem; vertical-align: middle;">
+                        TA <?= htmlspecialchars($ta['nama_tahun']) ?>
+                    </span>
+                </h5>
             </div>
             
             <div class="d-none d-md-flex text-end align-items-center">

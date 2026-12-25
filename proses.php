@@ -1,6 +1,7 @@
 <?php
 // Include file koneksi database
 require_once 'config.php';
+require_once 'periode_helper.php';
 
 // Set character set ke utf8mb4 untuk mendukung karakter khusus dan emoji dengan sempurna
 $conn->set_charset("utf8mb4");
@@ -47,7 +48,11 @@ function uploadFile($input_name, $target_dir, $no_pendaftaran) {
 $conn->begin_transaction();
 
 try {
-    // --- 1. GENERATE NOMOR PENDAFTARAN ---
+    // --- 1. GENERATE NOMOR PENDAFTARAN BERDASARKAN TAHUN AJARAN AKTIF ---
+    $ta_aktif = get_active_tahun_ajaran($conn);
+    $tahun_ajaran_id = intval($ta_aktif['id']);
+    $kode_tahun = preg_replace('/[^A-Za-z0-9]/', '', $ta_aktif['kode_tahun'] ?? '');
+
     $status_masuk = bersihkan($conn, $_POST['status_masuk']);
     
     // Tentukan Prefix berdasarkan status masuk
@@ -55,26 +60,28 @@ try {
     if ($status_masuk == "Pindahan") $prefix = "PD";
     if ($status_masuk == "Drop Out") $prefix = "DO";
 
-    // Cari nomor terakhir di database
-    $query_cek = "SELECT no_pendaftaran FROM pendaftaran WHERE no_pendaftaran LIKE '$prefix-%' ORDER BY id DESC LIMIT 1";
+    $prefix_full = !empty($kode_tahun) ? ($prefix . $kode_tahun . "-") : ($prefix . "-");
+
+    // Cari nomor terakhir di tahun ajaran aktif
+    $query_cek = "SELECT no_pendaftaran FROM pendaftaran WHERE tahun_ajaran_id = $tahun_ajaran_id AND no_pendaftaran LIKE '$prefix_full%' ORDER BY id DESC LIMIT 1";
     $result_cek = $conn->query($query_cek);
 
     if ($result_cek && $result_cek->num_rows > 0) {
         $row = $result_cek->fetch_assoc();
-        $last_number = (int) substr($row['no_pendaftaran'], 3); 
+        $last_number = (int) substr($row['no_pendaftaran'], strlen($prefix_full)); 
         $new_number = $last_number + 1;
     } else {
         $new_number = 1;
     }
-    $no_pendaftaran = $prefix . "-" . str_pad($new_number, 3, "0", STR_PAD_LEFT);
+    $no_pendaftaran = $prefix_full . str_pad($new_number, 3, "0", STR_PAD_LEFT);
 
 
     // --- 2. INSERT KE TABEL PENDAFTARAN ---
     $pilihan_sekolah = bersihkan($conn, $_POST['pilihan_sekolah']);
     $program_takhosush = bersihkan($conn, $_POST['program_takhosush']) === 'Ya' ? 'Ya' : 'Tidak';
 
-    $sql_pendaftaran = "INSERT INTO pendaftaran (no_pendaftaran, status_masuk, pilihan_sekolah, program_takhosush, status_pendaftaran) 
-                        VALUES ('$no_pendaftaran', '$status_masuk', '$pilihan_sekolah', '$program_takhosush', 'Menunggu Verifikasi')";
+    $sql_pendaftaran = "INSERT INTO pendaftaran (tahun_ajaran_id, no_pendaftaran, status_masuk, pilihan_sekolah, kategori_santri, program_takhosush, status_pendaftaran) 
+                        VALUES ($tahun_ajaran_id, '$no_pendaftaran', '$status_masuk', '$pilihan_sekolah', 'Baru', '$program_takhosush', 'Menunggu Verifikasi')";
     $conn->query($sql_pendaftaran);
     $pendaftaran_id = $conn->insert_id; 
 

@@ -7,7 +7,12 @@ if (!isset($_SESSION['admin_logged_in']) || $_SESSION['admin_logged_in'] !== tru
 }
 
 require_once '../config.php';
+require_once '../periode_helper.php';
 $conn->set_charset("utf8mb4");
+
+$ta = get_selected_tahun_ajaran($conn);
+$ta_p = $ta['sql_cond_p'];
+$ta_bare = $ta['sql_cond_bare'];
 
 $nama_admin = $_SESSION['nama_lengkap'];
 
@@ -40,50 +45,50 @@ $tanggal_ini = date('d') . ' ' . $bulan_indo[$bulan_inggris] . ' ' . date('Y');
 // ==========================================
 // 1. QUERY DATA PENDAFTARAN & BERKAS
 // ==========================================
-$q_pendaftar = $conn->query("SELECT COUNT(*) as t FROM pendaftaran")->fetch_assoc()['t'] ?? 0;
-$q_lulus = $conn->query("SELECT COUNT(*) as t FROM pendaftaran WHERE status_pendaftaran='Lengkap'")->fetch_assoc()['t'] ?? 0;
-$q_verif = $conn->query("SELECT COUNT(*) as t FROM pendaftaran WHERE status_pendaftaran='Menunggu Verifikasi'")->fetch_assoc()['t'] ?? 0;
+$q_pendaftar = $conn->query("SELECT COUNT(*) as t FROM pendaftaran WHERE $ta_bare")->fetch_assoc()['t'] ?? 0;
+$q_lulus = $conn->query("SELECT COUNT(*) as t FROM pendaftaran WHERE $ta_bare AND status_pendaftaran='Lengkap'")->fetch_assoc()['t'] ?? 0;
+$q_verif = $conn->query("SELECT COUNT(*) as t FROM pendaftaran WHERE $ta_bare AND status_pendaftaran='Menunggu Verifikasi'")->fetch_assoc()['t'] ?? 0;
 
 // Logika simulasi kelengkapan berkas (Minimal 3 wajib)
-$q_lengkap = $conn->query("SELECT COUNT(*) as t FROM data_berkas WHERE pas_foto != '' AND kartu_keluarga != '' AND ktp_ortu != ''")->fetch_assoc()['t'] ?? 0;
+$q_lengkap = $conn->query("SELECT COUNT(*) as t FROM data_berkas b JOIN pendaftaran p ON b.pendaftaran_id = p.id WHERE $ta_p AND b.pas_foto != '' AND b.kartu_keluarga != '' AND b.ktp_ortu != ''")->fetch_assoc()['t'] ?? 0;
 $q_belum_lengkap = $q_pendaftar - $q_lengkap;
 $pct_lengkap = ($q_pendaftar > 0) ? round(($q_lengkap / $q_pendaftar) * 100) : 0;
 
 // ==========================================
 // 2. QUERY DATA KEUANGAN
 // ==========================================
-$q_uang = $conn->query("SELECT SUM(jumlah_dibayar) as t FROM data_pembayaran")->fetch_assoc()['t'] ?? 0;
-$q_lunas = $conn->query("SELECT COUNT(*) as t FROM data_pembayaran WHERE status_pembayaran='Lunas'")->fetch_assoc()['t'] ?? 0;
-$q_cicil = $conn->query("SELECT COUNT(*) as t FROM data_pembayaran WHERE status_pembayaran='Cicilan Perbulan' OR status_pembayaran='Belum Lunas'")->fetch_assoc()['t'] ?? 0;
-$q_bbayar = $conn->query("SELECT COUNT(*) as t FROM data_pembayaran WHERE status_pembayaran='Belum Bayar'")->fetch_assoc()['t'] ?? 0;
+$q_uang = $conn->query("SELECT SUM(b.jumlah_dibayar) as t FROM data_pembayaran b JOIN pendaftaran p ON b.pendaftaran_id = p.id WHERE $ta_p")->fetch_assoc()['t'] ?? 0;
+$q_lunas = $conn->query("SELECT COUNT(*) as t FROM data_pembayaran b JOIN pendaftaran p ON b.pendaftaran_id = p.id WHERE $ta_p AND b.status_pembayaran='Lunas'")->fetch_assoc()['t'] ?? 0;
+$q_cicil = $conn->query("SELECT COUNT(*) as t FROM data_pembayaran b JOIN pendaftaran p ON b.pendaftaran_id = p.id WHERE $ta_p AND (b.status_pembayaran='Cicilan Perbulan' OR b.status_pembayaran='Belum Lunas')")->fetch_assoc()['t'] ?? 0;
+$q_bbayar = $conn->query("SELECT COUNT(*) as t FROM data_pembayaran b JOIN pendaftaran p ON b.pendaftaran_id = p.id WHERE $ta_p AND b.status_pembayaran='Belum Bayar'")->fetch_assoc()['t'] ?? 0;
 
 // ==========================================
 // 3. QUERY DATA REKAM MEDIS
 // ==========================================
-$q_diperiksa = $conn->query("SELECT COUNT(*) as t FROM data_kesehatan WHERE catatan_kesehatan != ''")->fetch_assoc()['t'] ?? 0;
-$q_riwayat = $conn->query("SELECT COUNT(*) as t FROM data_kesehatan WHERE riwayat_penyakit != '' OR kelainan_fisik != ''")->fetch_assoc()['t'] ?? 0;
+$q_diperiksa = $conn->query("SELECT COUNT(*) as t FROM data_kesehatan k JOIN pendaftaran p ON k.pendaftaran_id = p.id WHERE $ta_p AND k.catatan_kesehatan != ''")->fetch_assoc()['t'] ?? 0;
+$q_riwayat = $conn->query("SELECT COUNT(*) as t FROM data_kesehatan k JOIN pendaftaran p ON k.pendaftaran_id = p.id WHERE $ta_p AND (k.riwayat_penyakit != '' OR k.kelainan_fisik != '')")->fetch_assoc()['t'] ?? 0;
 $q_belum_medis = $q_pendaftar - $q_diperiksa;
 
 // ==========================================
 // 4. QUERY DATA SERAGAM
 // ==========================================
-$q_ukur = $conn->query("SELECT COUNT(*) as t FROM data_seragam WHERE status_pengukuran='Sudah Diukur'")->fetch_assoc()['t'] ?? 0;
+$q_ukur = $conn->query("SELECT COUNT(*) as t FROM data_seragam s JOIN pendaftaran p ON s.pendaftaran_id = p.id WHERE $ta_p AND s.status_pengukuran='Sudah Diukur'")->fetch_assoc()['t'] ?? 0;
 $pct_ukur = ($q_pendaftar > 0) ? round(($q_ukur / $q_pendaftar) * 100) : 0;
 
 // ==========================================
 // 5. QUERY DEMOGRAFI, SEKOLAH & TAKHOSUSH
 // ==========================================
-$q_putra = $conn->query("SELECT COUNT(*) as t FROM pendaftaran p JOIN data_diri d ON p.id = d.pendaftaran_id WHERE d.jenis_kelamin = 'Laki-laki'")->fetch_assoc()['t'] ?? 0;
-$q_putri = $conn->query("SELECT COUNT(*) as t FROM pendaftaran p JOIN data_diri d ON p.id = d.pendaftaran_id WHERE d.jenis_kelamin = 'Perempuan'")->fetch_assoc()['t'] ?? 0;
+$q_putra = $conn->query("SELECT COUNT(*) as t FROM pendaftaran p JOIN data_diri d ON p.id = d.pendaftaran_id WHERE $ta_p AND d.jenis_kelamin = 'Laki-laki'")->fetch_assoc()['t'] ?? 0;
+$q_putri = $conn->query("SELECT COUNT(*) as t FROM pendaftaran p JOIN data_diri d ON p.id = d.pendaftaran_id WHERE $ta_p AND d.jenis_kelamin = 'Perempuan'")->fetch_assoc()['t'] ?? 0;
 
-$q_ra = $conn->query("SELECT COUNT(*) as t FROM pendaftaran WHERE pilihan_sekolah = 'RA'")->fetch_assoc()['t'] ?? 0;
-$q_mi = $conn->query("SELECT COUNT(*) as t FROM pendaftaran WHERE pilihan_sekolah = 'MI'")->fetch_assoc()['t'] ?? 0;
-$q_mts = $conn->query("SELECT COUNT(*) as t FROM pendaftaran WHERE pilihan_sekolah = 'MTs'")->fetch_assoc()['t'] ?? 0;
-$q_ma = $conn->query("SELECT COUNT(*) as t FROM pendaftaran WHERE pilihan_sekolah = 'MA'")->fetch_assoc()['t'] ?? 0;
-$q_smk = $conn->query("SELECT COUNT(*) as t FROM pendaftaran WHERE pilihan_sekolah = 'SMK'")->fetch_assoc()['t'] ?? 0;
+$q_ra = $conn->query("SELECT COUNT(*) as t FROM pendaftaran WHERE $ta_bare AND pilihan_sekolah = 'RA'")->fetch_assoc()['t'] ?? 0;
+$q_mi = $conn->query("SELECT COUNT(*) as t FROM pendaftaran WHERE $ta_bare AND pilihan_sekolah = 'MI'")->fetch_assoc()['t'] ?? 0;
+$q_mts = $conn->query("SELECT COUNT(*) as t FROM pendaftaran WHERE $ta_bare AND pilihan_sekolah = 'MTs'")->fetch_assoc()['t'] ?? 0;
+$q_ma = $conn->query("SELECT COUNT(*) as t FROM pendaftaran WHERE $ta_bare AND pilihan_sekolah = 'MA'")->fetch_assoc()['t'] ?? 0;
+$q_smk = $conn->query("SELECT COUNT(*) as t FROM pendaftaran WHERE $ta_bare AND pilihan_sekolah = 'SMK'")->fetch_assoc()['t'] ?? 0;
 
-$q_takho_putra = $conn->query("SELECT COUNT(*) as t FROM pendaftaran p JOIN data_diri d ON p.id = d.pendaftaran_id WHERE p.program_takhosush = 'Ya' AND d.jenis_kelamin = 'Laki-laki'")->fetch_assoc()['t'] ?? 0;
-$q_takho_putri = $conn->query("SELECT COUNT(*) as t FROM pendaftaran p JOIN data_diri d ON p.id = d.pendaftaran_id WHERE p.program_takhosush = 'Ya' AND d.jenis_kelamin = 'Perempuan'")->fetch_assoc()['t'] ?? 0;
+$q_takho_putra = $conn->query("SELECT COUNT(*) as t FROM pendaftaran p JOIN data_diri d ON p.id = d.pendaftaran_id WHERE $ta_p AND p.program_takhosush = 'Ya' AND d.jenis_kelamin = 'Laki-laki'")->fetch_assoc()['t'] ?? 0;
+$q_takho_putri = $conn->query("SELECT COUNT(*) as t FROM pendaftaran p JOIN data_diri d ON p.id = d.pendaftaran_id WHERE $ta_p AND p.program_takhosush = 'Ya' AND d.jenis_kelamin = 'Perempuan'")->fetch_assoc()['t'] ?? 0;
 $total_takho = $q_takho_putra + $q_takho_putri;
 
 $pct_takho_putra = ($total_takho > 0) ? round(($q_takho_putra / $total_takho) * 100) : 0;
@@ -235,7 +240,7 @@ $pct_takho_putri = ($total_takho > 0) ? round(($q_takho_putri / $total_takho) * 
             <div class="d-card" style="grid-column: span 2;">
                 <div class="d-card-title">
                     <span>Tren Pendaftaran Harian</span>
-                    <span class="badge" style="background: rgba(255,255,255,0.1); color: #fff; font-weight: 500;">Tahun Ajaran Ini</span>
+                    <span class="badge" style="background: rgba(255,255,255,0.1); color: #fff; font-weight: 500;">TA <?= htmlspecialchars($ta['nama_tahun']) ?></span>
                 </div>
                 <div class="d-flex justify-content-between align-items-end mb-3">
                     <div>

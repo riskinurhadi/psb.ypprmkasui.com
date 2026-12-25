@@ -7,7 +7,11 @@ if (!isset($_SESSION['admin_logged_in']) || $_SESSION['admin_logged_in'] !== tru
 }
 
 require_once '../config.php';
+require_once '../periode_helper.php';
 $conn->set_charset("utf8mb4");
+
+$ta = get_selected_tahun_ajaran($conn);
+$ta_p = $ta['sql_cond_p'];
 
 $nama_lengkap_admin = $_SESSION['nama_lengkap'];
 $role = $_SESSION['role'];
@@ -51,6 +55,7 @@ $query = "
     FROM pendaftaran p 
     JOIN data_diri d ON p.id = d.pendaftaran_id 
     LEFT JOIN data_pembayaran b ON p.id = b.pendaftaran_id
+    WHERE $ta_p
     ORDER BY p.created_at DESC
 ";
 $result = $conn->query($query);
@@ -210,7 +215,12 @@ function renderProgressCard($id, $title, $icon, $color, $target_per_siswa, $terk
             <div class="d-flex align-items-center">
                 <a href="keuangan.php" class="btn btn-light me-3 shadow-sm" style="border-radius: 10px;"><i class="fas fa-arrow-left"></i></a>
                 <div>
-                    <h5 class="fw-bold text-dark m-0">Laporan Progres Keuangan</h5>
+                    <h5 class="fw-bold text-dark m-0">
+                        Laporan Progres Keuangan
+                        <span class="badge ms-2 rounded-pill <?= $ta['is_archive'] ? 'bg-warning text-dark' : ($ta['mode'] === 'all' ? 'bg-primary text-white' : 'bg-success text-white') ?>" style="font-size: 0.72rem; vertical-align: middle;">
+                            TA <?= htmlspecialchars($ta['nama_tahun']) ?>
+                        </span>
+                    </h5>
                     <p class="text-muted m-0" style="font-size: 0.8rem;">Pantau tingkat persentase pelunasan per kategori biaya.</p>
                 </div>
             </div>

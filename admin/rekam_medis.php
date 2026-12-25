@@ -7,7 +7,12 @@ if (!isset($_SESSION['admin_logged_in']) || $_SESSION['admin_logged_in'] !== tru
 }
 
 require_once '../config.php';
+require_once '../periode_helper.php';
 $conn->set_charset("utf8mb4");
+
+$ta = get_selected_tahun_ajaran($conn);
+$ta_p = $ta['sql_cond_p'];
+$ta_bare = $ta['sql_cond_bare'];
 
 $nama_lengkap_admin = $_SESSION['nama_lengkap'];
 $role = $_SESSION['role'];
@@ -113,19 +118,20 @@ $query = "
     FROM pendaftaran p 
     JOIN data_diri d ON p.id = d.pendaftaran_id 
     LEFT JOIN data_kesehatan k ON p.id = k.pendaftaran_id
+    WHERE $ta_p
     ORDER BY p.created_at DESC
 ";
 $result = $conn->query($query);
 
 // --- QUERY STATISTIK ---
 $q_diperiksa = 0; $q_ada_riwayat = 0; $q_belum = 0; $q_total_siswa = 0;
-$res_diperiksa = $conn->query("SELECT COUNT(*) as total FROM data_kesehatan WHERE catatan_kesehatan IS NOT NULL AND catatan_kesehatan != ''");
+$res_diperiksa = $conn->query("SELECT COUNT(*) as total FROM data_kesehatan k JOIN pendaftaran p ON k.pendaftaran_id = p.id WHERE $ta_p AND k.catatan_kesehatan IS NOT NULL AND k.catatan_kesehatan != ''");
 if ($res_diperiksa) { $q_diperiksa = $res_diperiksa->fetch_assoc()['total']; }
-$res_riwayat = $conn->query("SELECT COUNT(*) as total FROM data_kesehatan WHERE riwayat_penyakit IS NOT NULL AND riwayat_penyakit != ''");
+$res_riwayat = $conn->query("SELECT COUNT(*) as total FROM data_kesehatan k JOIN pendaftaran p ON k.pendaftaran_id = p.id WHERE $ta_p AND k.riwayat_penyakit IS NOT NULL AND k.riwayat_penyakit != ''");
 if ($res_riwayat) { $q_ada_riwayat = $res_riwayat->fetch_assoc()['total']; }
-$res_belum = $conn->query("SELECT COUNT(*) as total FROM pendaftaran p LEFT JOIN data_kesehatan k ON p.id = k.pendaftaran_id WHERE k.catatan_kesehatan IS NULL OR k.catatan_kesehatan = ''");
+$res_belum = $conn->query("SELECT COUNT(*) as total FROM pendaftaran p LEFT JOIN data_kesehatan k ON p.id = k.pendaftaran_id WHERE $ta_p AND (k.catatan_kesehatan IS NULL OR k.catatan_kesehatan = '')");
 if ($res_belum) { $q_belum = $res_belum->fetch_assoc()['total']; }
-$res_total = $conn->query("SELECT COUNT(*) as total FROM pendaftaran");
+$res_total = $conn->query("SELECT COUNT(*) as total FROM pendaftaran WHERE $ta_bare");
 if ($res_total) { $q_total_siswa = $res_total->fetch_assoc()['total']; }
 ?>
 
@@ -219,7 +225,12 @@ if ($res_total) { $q_total_siswa = $res_total->fetch_assoc()['total']; }
                 <button class="btn btn-light d-md-none me-3 shadow-sm" id="sidebarToggle" style="border-radius: 10px;">
                     <i class="fas fa-bars"></i>
                 </button>
-                <h5 class="fw-bold text-dark m-0">Rekam Medis & Kesehatan</h5>
+                <h5 class="fw-bold text-dark m-0">
+                    Rekam Medis & Kesehatan
+                    <span class="badge ms-2 rounded-pill <?= $ta['is_archive'] ? 'bg-warning text-dark' : ($ta['mode'] === 'all' ? 'bg-primary text-white' : 'bg-success text-white') ?>" style="font-size: 0.72rem; vertical-align: middle;">
+                        TA <?= htmlspecialchars($ta['nama_tahun']) ?>
+                    </span>
+                </h5>
             </div>
             
             <div class="d-none d-md-flex text-end align-items-center">

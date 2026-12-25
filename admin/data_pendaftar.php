@@ -8,7 +8,11 @@ if (!isset($_SESSION['admin_logged_in']) || $_SESSION['admin_logged_in'] !== tru
 }
 
 require_once '../config.php';
+require_once '../periode_helper.php';
 $conn->set_charset("utf8mb4");
+
+$ta = get_selected_tahun_ajaran($conn);
+$ta_p = $ta['sql_cond_p'];
 
 $nama_lengkap_admin = $_SESSION['nama_lengkap'];
 $role = $_SESSION['role'];
@@ -35,16 +39,18 @@ if ($q_foto && $q_foto->num_rows > 0) {
 // LOGIKA FILTER BERDASARKAN JENJANG SEKOLAH
 // ==========================================
 $filter = isset($_GET['filter']) ? mysqli_real_escape_string($conn, $_GET['filter']) : '';
-$where_clause = "";
+$where_parts = [$ta_p];
 if (in_array($filter, ['RA', 'MI', 'MTs', 'MA', 'SMK'])) {
-    $where_clause = " WHERE p.pilihan_sekolah = '$filter' ";
+    $where_parts[] = "p.pilihan_sekolah = '$filter'";
 }
+$where_clause = " WHERE " . implode(" AND ", $where_parts) . " ";
 
 // Ambil Data Pendaftar
 $query = "
-    SELECT p.id, p.no_pendaftaran, p.pilihan_sekolah, p.status_pendaftaran, p.created_at, d.nama_lengkap, d.jenis_kelamin 
+    SELECT p.id, p.no_pendaftaran, p.pilihan_sekolah, p.kategori_santri, p.status_pendaftaran, p.created_at, d.nama_lengkap, d.jenis_kelamin, ta.nama_tahun
     FROM pendaftaran p 
     JOIN data_diri d ON p.id = d.pendaftaran_id 
+    LEFT JOIN tahun_ajaran ta ON p.tahun_ajaran_id = ta.id
     $where_clause
     ORDER BY p.created_at DESC
 ";
@@ -123,7 +129,12 @@ $result = $conn->query($query);
                 <button class="btn btn-light d-md-none me-3 shadow-sm" id="sidebarToggle" style="border-radius: 10px;">
                     <i class="fas fa-bars"></i>
                 </button>
-                <h5 class="fw-bold text-dark m-0">Semua Data Pendaftar</h5>
+                <h5 class="fw-bold text-dark m-0">
+                    Semua Data Pendaftar
+                    <span class="badge ms-2 rounded-pill <?= $ta['is_archive'] ? 'bg-warning text-dark' : ($ta['mode'] === 'all' ? 'bg-primary text-white' : 'bg-success text-white') ?>" style="font-size: 0.72rem; vertical-align: middle;">
+                        TA <?= htmlspecialchars($ta['nama_tahun']) ?>
+                    </span>
+                </h5>
             </div>
             
             <div class="d-none d-md-flex text-end align-items-center">
@@ -190,7 +201,14 @@ $result = $conn->query($query);
                         ?>
                             <tr>
                                 <td><?= $no++ ?></td>
-                                <td class="fw-bold text-primary-green"><?= htmlspecialchars($row['no_pendaftaran']) ?></td>
+                                <td class="fw-bold text-primary-green">
+                                    <?= htmlspecialchars($row['no_pendaftaran']) ?>
+                                    <?php if (!empty($row['nama_tahun'])): ?>
+                                        <br><small class="badge <?= ($row['kategori_santri'] ?? 'Baru') === 'Lama' ? 'bg-secondary' : 'bg-success' ?> bg-opacity-10 <?= ($row['kategori_santri'] ?? 'Baru') === 'Lama' ? 'text-secondary' : 'text-success' ?> fw-semibold" style="font-size: 0.65rem;">
+                                            TA <?= htmlspecialchars($row['nama_tahun']) ?> &bull; <?= htmlspecialchars($row['kategori_santri'] ?? 'Baru') ?>
+                                        </small>
+                                    <?php endif; ?>
+                                </td>
                                 <td class="fw-bold text-dark">
                                     <?= htmlspecialchars($row['nama_lengkap']) ?> <br>
                                     <small class="text-muted fw-normal" style="font-size: 0.75rem;">

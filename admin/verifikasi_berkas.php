@@ -13,7 +13,11 @@ if ($role != 'Developer' && $role != 'Super Admin' && $role != 'Admin Pendaftara
 }
 
 require_once '../config.php';
+require_once '../periode_helper.php';
 $conn->set_charset("utf8mb4");
+
+$ta = get_selected_tahun_ajaran($conn);
+$ta_p = $ta['sql_cond_p'];
 
 $nama_lengkap_admin = $_SESSION['nama_lengkap'];
 $username = $_SESSION['username'] ?? '';
@@ -47,6 +51,7 @@ $query = "
     FROM pendaftaran p 
     JOIN data_diri d ON p.id = d.pendaftaran_id 
     LEFT JOIN data_berkas b ON p.id = b.pendaftaran_id
+    WHERE $ta_p
     -- Urutkan yang Menunggu Verifikasi di paling atas
     ORDER BY CASE WHEN p.status_pendaftaran = 'Menunggu Verifikasi' THEN 1 ELSE 2 END, p.created_at DESC
 ";
@@ -159,7 +164,12 @@ $result = $conn->query($query);
                 <button class="btn btn-light d-md-none me-3 shadow-sm" id="sidebarToggle" style="border-radius: 10px;">
                     <i class="fas fa-bars"></i>
                 </button>
-                <h5 class="fw-bold text-dark m-0">Verifikasi Berkas</h5>
+                <h5 class="fw-bold text-dark m-0">
+                    Verifikasi Berkas
+                    <span class="badge ms-2 rounded-pill <?= $ta['is_archive'] ? 'bg-warning text-dark' : ($ta['mode'] === 'all' ? 'bg-primary text-white' : 'bg-success text-white') ?>" style="font-size: 0.72rem; vertical-align: middle;">
+                        TA <?= htmlspecialchars($ta['nama_tahun']) ?>
+                    </span>
+                </h5>
             </div>
             <div class="d-none d-md-flex text-end align-items-center">
                 <div class="me-3">

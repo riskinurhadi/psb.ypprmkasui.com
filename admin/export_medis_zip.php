@@ -20,9 +20,13 @@ if (!isset($_SESSION['admin_logged_in']) || $_SESSION['admin_logged_in'] !== tru
 session_write_close(); 
 
 require_once '../config.php';
+require_once '../periode_helper.php';
 require('fpdf/fpdf.php'); 
 
 $conn->set_charset("utf8mb4");
+
+$ta = get_selected_tahun_ajaran($conn);
+$ta_p = $ta['sql_cond_p'];
 
 // Karena session sudah ditutup, kita ambil data role & nama dari array session yang sudah di-copy
 $role = $_SESSION['role'];
@@ -46,7 +50,7 @@ $q_utama = $conn->query("
     FROM pendaftaran p 
     JOIN data_diri d ON p.id = d.pendaftaran_id 
     JOIN data_kesehatan k ON p.id = k.pendaftaran_id 
-    WHERE k.catatan_kesehatan IS NOT NULL AND k.catatan_kesehatan != ''
+    WHERE $ta_p AND k.catatan_kesehatan IS NOT NULL AND k.catatan_kesehatan != ''
 ");
 
 if ($q_utama->num_rows == 0) {
@@ -57,7 +61,7 @@ if ($q_utama->num_rows == 0) {
 // PERSIAPAN PEMBUATAN FILE ZIP
 // ==========================================
 $zip = new ZipArchive();
-$zip_filename = "Export_Rekam_Medis_PSB_" . date('Ymd_His') . ".zip";
+$zip_filename = "Export_Rekam_Medis_PSB_" . $ta['file_slug'] . "_" . date('Ymd_His') . ".zip";
 // Buat path yang dijamin unik dan aman di sistem operasi aaPanel/Linux
 $zip_path = tempnam(sys_get_temp_dir(), 'PSB_ZIP_') . '.zip';
 
